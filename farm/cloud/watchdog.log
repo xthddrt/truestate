@@ -1,0 +1,34 @@
+[04:13:16Z] watchdog up: gating training at >2% unresolved rows
+{"boxes": 6, "games": 23212, "rows": 3994934, "rows_per_game": 172.11, "pct_unresolved": 0.096, "winners_recovered_from_logs": 14606, "games_missing_winner": 68, "duplicate_pairs": 0}
+{"boxes": 14, "games": 55250, "rows": 9733955, "rows_per_game": 176.18, "pct_unresolved": 0.092, "winners_recovered_from_logs": 35448, "games_missing_winner": 172, "duplicate_pairs": 0}
+{"boxes": 16, "games": 63852, "rows": 11351588, "rows_per_game": 177.78, "pct_unresolved": 0.086, "winners_recovered_from_logs": 40445, "games_missing_winner": 187, "duplicate_pairs": 0}
+{"boxes": 16, "games": 63852, "rows": 11351588, "rows_per_game": 177.78, "pct_unresolved": 0.086, "winners_recovered_from_logs": 40445, "games_missing_winner": 187, "duplicate_pairs": 0}
+{"boxes": 16, "games": 63852, "rows": 11351588, "rows_per_game": 177.78, "pct_unresolved": 0.086, "winners_recovered_from_logs": 40445, "games_missing_winner": 187, "duplicate_pairs": 0}
+{"boxes": 16, "games": 63852, "rows": 11351588, "rows_per_game": 177.78, "pct_unresolved": 0.086, "winners_recovered_from_logs": 40445, "games_missing_winner": 187, "duplicate_pairs": 0}
+{"boxes": 16, "games": 63852, "rows": 11351588, "rows_per_game": 177.78, "pct_unresolved": 0.086, "winners_recovered_from_logs": 40445, "games_missing_winner": 187, "duplicate_pairs": 0}
+{"boxes": 17, "games": 66187, "rows": 11756481, "rows_per_game": 177.63, "pct_unresolved": 0.084, "winners_recovered_from_logs": 40445, "games_missing_winner": 188, "duplicate_pairs": 0}
+{"boxes": 21, "games": 81571, "rows": 14455561, "rows_per_game": 177.21, "pct_unresolved": 0.088, "winners_recovered_from_logs": 50010, "games_missing_winner": 233, "duplicate_pairs": 0}
+{"boxes": 28, "games": 108523, "rows": 19254018, "rows_per_game": 177.42, "pct_unresolved": 0.087, "winners_recovered_from_logs": 66551, "games_missing_winner": 303, "duplicate_pairs": 0}
+{"boxes": 7, "games": 64339, "rows": 4690328, "rows_per_game": 72.9, "pct_unresolved": 0.297, "winners_recovered_from_logs": 43369, "games_missing_winner": 258, "duplicate_pairs": 0}
+{"boxes": 14, "games": 133513, "rows": 9733955, "rows_per_game": 72.91, "pct_unresolved": 0.285, "winners_recovered_from_logs": 90573, "games_missing_winner": 504, "duplicate_pairs": 0}
+{"boxes": 16, "games": 155708, "rows": 11351588, "rows_per_game": 72.9, "pct_unresolved": 0.27, "winners_recovered_from_logs": 103400, "games_missing_winner": 558, "duplicate_pairs": 0}
+{"boxes": 16, "games": 155708, "rows": 11351588, "rows_per_game": 72.9, "pct_unresolved": 0.27, "winners_recovered_from_logs": 103400, "games_missing_winner": 558, "duplicate_pairs": 0}
+{"boxes": 16, "games": 155708, "rows": 11351588, "rows_per_game": 72.9, "pct_unresolved": 0.27, "winners_recovered_from_logs": 103400, "games_missing_winner": 558, "duplicate_pairs": 0}
+{"boxes": 16, "games": 155708, "rows": 11351588, "rows_per_game": 72.9, "pct_unresolved": 0.27, "winners_recovered_from_logs": 103400, "games_missing_winner": 558, "duplicate_pairs": 0}
+{"boxes": 16, "games": 155708, "rows": 11351588, "rows_per_game": 72.9, "pct_unresolved": 0.27, "winners_recovered_from_logs": 103400, "games_missing_winner": 558, "duplicate_pairs": 0}
+{"boxes": 17, "games": 161253, "rows": 11756481, "rows_per_game": 72.91, "pct_unresolved": 0.266, "winners_recovered_from_logs": 103400, "games_missing_winner": 566, "duplicate_pairs": 0}
+{"boxes": 18, "games": 170140, "rows": 12404247, "rows_per_game": 72.91, "pct_unresolved": 0.269, "winners_recovered_from_logs": 109328, "games_missing_winner": 605, "duplicate_pairs": 0}
+{"boxes": 25, "games": 235531, "rows": 17170217, "rows_per_game": 72.9, "pct_unresolved": 0.274, "winners_recovered_from_logs": 151840, "games_missing_winner": 854, "duplicate_pairs": 0}
+{"boxes": 31, "games": 294377, "rows": 21461330, "rows_per_game": 72.9, "pct_unresolved": 0.282, "winners_recovered_from_logs": 189542, "games_missing_winner": 1080, "duplicate_pairs": 0}
+{"boxes": 31, "games": 294377, "rows": 21461330, "rows_per_game": 72.9, "pct_unresolved": 0.282, "winners_recovered_from_logs": 189542, "games_missing_winner": 1080, "duplicate_pairs": 0}
+{"boxes": 32, "games": 304934, "rows": 22235278, "rows_per_game": 72.92, "pct_unresolved": 0.281, "winners_recovered_from_logs": 196261, "games_missing_winner": 1117, "duplicate_pairs": 0}
+{"boxes": 33, "games": 310576, "rows": 22649245, "rows_per_game": 72.93, "pct_unresolved": 0.277, "winners_recovered_from_logs": 196261, "games_missing_winner": 1122, "duplicate_pairs": 0}
+{"boxes": 37, "games": 331960, "rows": 24211442, "rows_per_game": 72.93, "pct_unresolved": 0.279, "winners_recovered_from_logs": 199406, "games_missing_winner": 1216, "duplicate_pairs": 0}
+{"boxes": 41, "games": 354808, "rows": 25899715, "rows_per_game": 73.0, "pct_unresolved": 0.265, "winners_recovered_from_logs": 199406, "games_missing_winner": 1242, "duplicate_pairs": 0}
+{"boxes": 48, "games": 395442, "rows": 28885166, "rows_per_game": 73.05, "pct_unresolved": 0.243, "winners_recovered_from_logs": 199406, "games_missing_winner": 1271, "duplicate_pairs": 0}
+{"boxes": 51, "games": 405129, "rows": 29596112, "rows_per_game": 73.05, "pct_unresolved": 0.24, "winners_recovered_from_logs": 199406, "games_missing_winner": 1285, "duplicate_pairs": 0}
+{"boxes": 57, "games": 427487, "rows": 31234443, "rows_per_game": 73.07, "pct_unresolved": 0.233, "winners_recovered_from_logs": 199406, "games_missing_winner": 1323, "duplicate_pairs": 0}
+{"boxes": 64, "games": 448806, "rows": 32796204, "rows_per_game": 73.07, "pct_unresolved": 0.226, "winners_recovered_from_logs": 199406, "games_missing_winner": 1351, "duplicate_pairs": 0}
+{"boxes": 65, "games": 451255, "rows": 32980441, "rows_per_game": 73.09, "pct_unresolved": 0.226, "winners_recovered_from_logs": 199924, "games_missing_winner": 1357, "duplicate_pairs": 0}
+[04:57:04Z] PASS: 0.226% unresolved — harvest quality OK
+[04:57:04Z] final: { "games": 451255, "rows": 32980441, "rows_unresolved": 74651, "rows_by_parent": 32902656, "winners_recovered_from_logs": 199924, "games_missing_winner": 1357, "duplicate_pairs": 0, "boxes": 65, "pct_unresolved": 0.226, "rows_per_game": 73.09, "suspicious_boxes": [], "progress": "65/65"}

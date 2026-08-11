@@ -1,0 +1,14 @@
+{
+ "games": 451255,
+ "rows": 32980441,
+ "rows_unresolved": 74651,
+ "rows_by_parent": 32902656,
+ "winners_recovered_from_logs": 199924,
+ "games_missing_winner": 1357,
+ "duplicate_pairs": 0,
+ "boxes": 65,
+ "pct_unresolved": 0.226,
+ "rows_per_game": 73.09,
+ "suspicious_boxes": [],
+ "progress": "65/65"
+}

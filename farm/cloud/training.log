@@ -1,0 +1,6 @@
+[14:05:46Z] waiting for ABLATION_HARVEST_DONE...
+[14:05:47Z] harvest done — launching training
+[14:07:14Z] train box g500k: i-0994d74dd77b7f2e7 (r6a.16xlarge in us-east-2)
+[14:07:17Z] train box g250k: i-048af3d6463f2cbc6 (r7a.8xlarge in us-east-1)
+[14:07:18Z] train box g100k: i-0b5261f8b4c6a9147 (r7a.8xlarge in us-west-2)
+[14:07:18Z] all three launched; results -> s3://pokebot-valuenet-389825051723/truestate/ablation1/runs/

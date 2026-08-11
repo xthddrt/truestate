@@ -1,0 +1,2 @@
+[14:02:05Z] training watchdog up: watching g100k g250k g500k
+[14:02:11Z] alive: done=0 boxes=0 idle=0m pending: g100k g250k g500k

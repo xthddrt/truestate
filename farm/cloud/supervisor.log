@@ -1,0 +1,9 @@
+farm_supervisor up: 65 boxes x 96 lanes, 20834 games/box
+RELAUNCH box-41 in us-west-2 (reclaimed or failed) 02:22:02Z
+  RELAUNCH OK box-41
+RELAUNCH box-65 in us-west-2 (reclaimed or failed) 02:22:07Z
+  RELAUNCH OK box-65
+RELAUNCH box-11 in us-east-2 (reclaimed or failed) 02:25:05Z
+  RELAUNCH FAILED box-11
+RELAUNCH box-22 in us-east-2 (reclaimed or failed) 02:31:38Z
+  RELAUNCH FAILED box-22
