@@ -112,14 +112,21 @@ coverage**. `lane.py` also now writes the checker's nested
 `teams.{p1,p2}.{name,id,team}` shape alongside the flat `p1`/`p2` keys harvest
 reads, so one file serves both consumers.
 
-**Still open — exact-damage membership reports 0 events on farm games.** The
-categorical half of the sweep works; the damage half does not yet engage. The
-log is not the blocker (a farm game carries 8 membership-eligible no-`[from]`
-`|-damage|` lines with exact own-side HP, e.g. `|-damage|p1a: Cacturne|91/278`),
-so this is plumbing in how `check_replays.py` binds a game to its user side —
-synthetic corpora are named `<tag>_synthopp.log` and farm games are
-`<game_id>.p1.log`. Resolve this before relying on a farm corpus as a full
-correctness round; until then a farm sweep covers categorical findings only.
+**RESOLVED 2026-08-11 — exact-damage membership now engages on farm games.**
+The 0-events cause was NOT user-side binding (that was always correct: the
+checker derives `user_pid` from the first `|request|` frame, filename-
+agnostic). It was sidecar path resolution: `damage_membership.py`'s
+`sidecar_path_for_log()` turned `<gid>.p1.log` into `<gid>.p1.teams.json`,
+which never exists — the farm writes one per-game `<gid>.teams.json`. Fixed
+with an existence-first fallback that strips the `.p1`/`.p2` perspective
+suffix; `_synthopp` corpora resolve byte-identically to before (gate suite
+95/95 clean, c158/c161/c166 outputs diff-identical). Verified on 42 farm logs
+(21 games × both perspectives): 294 events, 101 in-scope, 100% exact-member
+on non-lethal events (+0 HP histogram), 0 diverged; member rate 87.1% vs
+~87-90% on synthetic corpora. Farm corpora are now FULL correctness rounds.
+One remaining wrinkle: the checker reads plain `.log` only (`protocol.py`
+uses `open()`), so `.log.gz` farm archives must be decompressed before
+sweeping.
 
 ## Output layout
 

@@ -2,3 +2,6 @@ __pycache__/
 *.pyc
 runs/
 out_*/
+
+__pycache__/
+rl/canary_games/

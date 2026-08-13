@@ -21,6 +21,7 @@ import glob
 import gzip
 import io
 import json
+import math
 import os
 import re
 from collections import defaultdict
@@ -92,10 +93,11 @@ def _qual(group: str, gid: str) -> str:
 
 
 def load_side_info(farm_dir: str):
-    """-> (winner_by_game, teams_by_game, battle_tag_aliases)"""
+    """-> (winner_by_game, teams_by_game, battle_tag_aliases, ckpt_by_game_side)"""
     winners: Dict[str, str] = {}
     teams: Dict[str, Dict[str, List[str]]] = {}
     aliases: Dict[str, str] = {}
+    ckpts: Dict[str, Dict[str, str]] = {}
     for path in sorted(glob.glob(os.path.join(farm_dir, "**", "manifest*.jsonl*"),
                                  recursive=True)):
         for rec in _iter_jsonl(path):
@@ -106,6 +108,8 @@ def load_side_info(farm_dir: str):
             w = rec.get("winner")
             if w:
                 winners[gid] = w
+            if rec.get("ckpt_p1") or rec.get("ckpt_p2"):
+                ckpts[gid] = {s: rec.get("ckpt_" + s) for s in ("p1", "p2")}
             # battle tags are per-server-run and are what the rows carry;
             # keep the alias so load_rows can join them to this stable gid
             tag = rec.get("battle_tag")
@@ -148,7 +152,7 @@ def load_side_info(farm_dir: str):
                 winners.setdefault(gid, rec["winner"])
             if rec.get("battle_tag"):
                 aliases[rec["battle_tag"]] = gid
-    return winners, teams, aliases
+    return winners, teams, aliases, ckpts
 
 
 def winners_from_logs(farm_dir: str) -> Dict[str, str]:
@@ -307,7 +311,8 @@ class ShardWriter:
         return self.idx + 1 if self.f else 0
 
 
-def team_pair_audit(teams: Dict[str, Dict[str, List[str]]]) -> Dict[str, int]:
+def team_pair_audit(teams: Dict[str, Dict[str, List[str]]],
+                    hashes_out: Optional[str] = None) -> Dict[str, int]:
     """No-reused-team-pairs guarantee (Sally 2026-08-09): hash each game's
     (p1 team, p2 team) pair — species+moves-level, order-independent within a
     side — and count exact collisions across the corpus. The server generates
@@ -317,20 +322,71 @@ def team_pair_audit(teams: Dict[str, Dict[str, List[str]]]) -> Dict[str, int]:
     import hashlib
     seen: Dict[str, str] = {}
     dups = 0
+    order: List[tuple] = []
     for gid, t in teams.items():
         key = hashlib.sha1(json.dumps(
             [sorted(t.get("p1") or []), sorted(t.get("p2") or [])],
             sort_keys=True).encode()).hexdigest()
+        order.append((key, gid))
         if key in seen:
             dups += 1
             print(f"[warn] duplicate team pair: {gid} == {seen[key]}")
         else:
             seen[key] = gid
+    # The hashes themselves are the artifact the RUN-WIDE gate needs: a per-box
+    # audit cannot see a pair repeated across boxes or across iterations, and
+    # servers reseed hundreds of times over a night. 160k hashes is ~7 MB.
+    if hashes_out:
+        with open(hashes_out, "w") as f:
+            for key, gid in order:
+                f.write(f"{key}\t{gid}\n")
     return {"team_pairs": len(seen), "duplicate_pairs": dups}
 
 
-def harvest(farm_dir: str, outdir: str, rows_per_shard: int = SHARD_ROWS) -> Dict[str, Any]:
-    winners, teams, aliases = load_side_info(farm_dir)
+def vs_anchor_stats(winners: Dict[str, str], ckpts: Dict[str, Dict[str, str]],
+                    cur: str, anchor: str) -> Dict[str, Any]:
+    """Win rate of `cur` against `anchor` over the generated games.
+
+    This is the STOCHASTIC head-to-head (generation runs at tau=1.0), which the
+    argmax anchor duel cannot see. It is free -- the games were played anyway --
+    and at ~1,000 anchor games per iteration it resolves ~+-11 Elo, far tighter
+    than a 300-game duel, so it is the early-warning channel for a policy that
+    is drifting between duels.
+    """
+    n = w = 0
+    for gid, side_ck in ckpts.items():
+        c1, c2 = side_ck.get("p1"), side_ck.get("p2")
+        win = winners.get(gid)
+        if not win or not c1 or not c2:
+            continue
+        if c1 == cur and c2 == anchor:
+            me = "p1"
+        elif c2 == cur and c1 == anchor:
+            me = "p2"
+        else:
+            continue
+        n += 1
+        w += int(win == me)
+    out = {"vs_anchor_games": n, "vs_anchor_wins": w,
+           "vs_anchor_winrate": round(w / n, 4) if n else None}
+    if n:
+        s = min(max(w / n, 1e-9), 1 - 1e-9)
+        out["vs_anchor_elo"] = round(-400.0 * math.log10(1.0 / s - 1.0), 1)
+    return out
+
+
+def harvest(farm_dir: str, outdir: str, rows_per_shard: int = SHARD_ROWS,
+            only_ckpt: Optional[str] = None,
+            pair_hashes: Optional[str] = None,
+            anchor_ckpt: Optional[str] = None) -> Dict[str, Any]:
+    """`only_ckpt` (a checkpoint BASENAME) keeps rows only from the sides that
+    checkpoint played -- the on-policy filter the policy gradient requires.
+    An RL iteration generates against a pool of older opponents, and those
+    opponents' rows are off-policy: training on them is a policy gradient with
+    the wrong behaviour distribution, which is not a small bias but a different
+    algorithm. Sides are read per game from the manifest's ckpt_p1/ckpt_p2.
+    """
+    winners, teams, aliases, ckpts = load_side_info(farm_dir)
     # manifest wins where present; logs fill the gap left by clobbered manifests
     recovered = winners_from_logs(farm_dir)
     n_recovered = 0
@@ -338,15 +394,23 @@ def harvest(farm_dir: str, outdir: str, rows_per_shard: int = SHARD_ROWS) -> Dic
         if gid not in winners:
             winners[gid] = w
             n_recovered += 1
-    pair_audit = team_pair_audit(teams)
+    pair_audit = team_pair_audit(teams, hashes_out=pair_hashes)
     known = dict(aliases)
     known.update({g: g for g in set(winners) | set(teams)})
     games = load_rows(farm_dir, known)
     w = ShardWriter(outdir, rows_per_shard)
-    n_rows = n_games = n_local = n_nowin = 0
+    n_rows = n_games = n_local = n_nowin = n_off = 0
     turns = 0
     for gid in sorted(games):
+        # fill_game FIRST, then filter: opp_action is joined from the other
+        # side's same-turn row, so dropping the opponent's rows before the join
+        # would blank the aux head's labels on exactly the rows we keep.
         rows = fill_game(games[gid], winners.get(gid), teams.get(gid))
+        if only_ckpt:
+            keep = {s for s, c in (ckpts.get(gid) or {}).items() if c == only_ckpt}
+            before = len(rows)
+            rows = [r for r in rows if r.get("side") in keep]
+            n_off += before - len(rows)
         if not rows:
             continue
         n_games += 1
@@ -366,7 +430,10 @@ def harvest(farm_dir: str, outdir: str, rows_per_shard: int = SHARD_ROWS) -> Dic
              "mean_turns": round(turns / n_games, 2) if n_games else 0.0,
              "rows_per_game": round(n_rows / n_games, 2) if n_games else 0.0,
              "local_games": n_local, "games_missing_winner": n_nowin,
+             "only_ckpt": only_ckpt, "rows_discarded_offpolicy": n_off,
              "shards": w.close(), "outdir": os.path.abspath(outdir)}
+    if only_ckpt and anchor_ckpt:
+        stats.update(vs_anchor_stats(winners, ckpts, only_ckpt, anchor_ckpt))
     return stats
 
 
@@ -375,5 +442,15 @@ if __name__ == "__main__":
     ap.add_argument("farm_dir")
     ap.add_argument("outdir")
     ap.add_argument("--rows-per-shard", type=int, default=SHARD_ROWS)
+    ap.add_argument("--only-ckpt", default=None,
+                    help="checkpoint basename; keep only rows from the sides "
+                         "that checkpoint played (on-policy RL filter)")
+    ap.add_argument("--pair-hashes", default=None,
+                    help="write '<sha1>\\t<game_id>' per game for the run-wide "
+                         "no-repeated-team-pairs gate")
+    ap.add_argument("--anchor-ckpt", default=None,
+                    help="anchor basename; adds the stochastic head-to-head "
+                         "win rate of --only-ckpt vs this anchor")
     a = ap.parse_args()
-    print(json.dumps(harvest(a.farm_dir, a.outdir, a.rows_per_shard)))
+    print(json.dumps(harvest(a.farm_dir, a.outdir, a.rows_per_shard, a.only_ckpt,
+                             a.pair_hashes, a.anchor_ckpt)))

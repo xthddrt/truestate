@@ -151,9 +151,10 @@ def main():
     ap.add_argument("--emit-rows-dir", default=None,
                     help="passed through to foul-play as "
                          + lane_mod.EMIT_FLAG + "; stripped if unsupported")
-    # 300, not 900: successful games have p90 = 45.8 s, so 900 only ever
+    # 180, not 900/300: successful games have p90 = 45.8 s (and net-only RL
+    # games are faster still -- no search), so a high ceiling only ever
     # protected zombie lanes. See POSTMORTEM_RUN1.md.
-    ap.add_argument("--timeout-s", type=int, default=300)
+    ap.add_argument("--timeout-s", type=int, default=180)
     # DEBUG, not INFO: the conformance checker replays the `|`-prefixed PS
     # protocol frames, which foul-play only emits at DEBUG. run_farm.py forwards
     # this to every lane, so an INFO default here silently overrides lane.py's

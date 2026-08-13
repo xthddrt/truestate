@@ -17,6 +17,7 @@ and returns a manifest dict {game_id, winner, turns, duration_s, ...}.
 
 import argparse
 import gzip
+import hashlib
 import json
 import os
 import re
@@ -32,6 +33,16 @@ NN_WEIGHTS = os.environ.get(
     "FARM_NN_WEIGHTS",
     "/Users/sallyliu/pokemon-fast-bot/valuenet/m4_artifacts/valuenet_v6ref_nopuct.bin",
 )
+# The OTHER side's valuenet .bin. Unset -> both sides run FARM_NN_WEIGHTS, which
+# is every farm/teacher game and a self-duel. Set -> the two sides run DIFFERENT
+# nets, which is the only way to ask "is this net stronger?" on a real Showdown
+# server. Before this existed, lane.py hardwired one `--nn-weights` for both
+# processes, so a valuenet-vs-valuenet duel was not expressible at all: the only
+# per-side knob was `--truestate-net`, a .pt policy net, not a .bin.
+# Each net's `<stem>.constants.json` is applied by foul-play/config.py PER
+# PROCESS, so the two sides get their own calibrated constants automatically --
+# assert the `NN CONSTANTS: from <stem>.constants.json` line in each side's log.
+NN_WEIGHTS_B = os.environ.get("FARM_NN_WEIGHTS_B") or None
 EMIT_FLAG = "--emit-infostate-rows"
 
 # champion config. Defaults are the 50ms / 1-world TEACHER settings used to
@@ -44,7 +55,6 @@ TEACHER_ARGS = [
     "--first-turn-search-time-ms", _MS,
     "--search-parallelism", _WORLDS,
     "--search-pool-workers", _WORLDS,
-    "--nn-weights", NN_WEIGHTS,
     "--selection-argmax-only",
     "--tera-gate-per-mon", "0.001",
     "--tera-gate-visit-frac", "0.3333",
@@ -136,6 +146,51 @@ def _scan_log(path):
     return turns, winner, battle_tag
 
 
+def side_nets():
+    """-> (checkpoint for the challenger/p1, checkpoint for the acceptor/p2).
+
+    FARM_TRUESTATE_NET is "our" net and FARM_NET_SIDE picks which side it plays
+    ("a" = challenger/p1, default). Alternating that across paired games is what
+    removes side and lead bias -- p1 moves first on turn 1 and that alone is
+    worth Elo. FARM_TS_NET_B is the OTHER side's net; setting it is what makes a
+    game net-vs-net with two DIFFERENT checkpoints (RL generation plays the
+    current policy against a sampled opponent from the pool). Leave it unset and
+    the other side is the v6 search bot exactly as before.
+    """
+    net = os.environ.get("FARM_TRUESTATE_NET")
+    other = os.environ.get("FARM_TS_NET_B")
+    if os.environ.get("FARM_NET_SIDE", "a").lower() == "a":
+        return net, other
+    return other, net
+
+
+def side_weights():
+    """-> (valuenet .bin for the challenger/p1, .bin for the acceptor/p2).
+
+    Same FARM_NET_SIDE convention as side_nets(): FARM_NN_WEIGHTS is arm "A" and
+    FARM_NN_WEIGHTS_B is arm "B", and FARM_NET_SIDE flips which one plays p1 so a
+    PAIR of games can put each arm on each side. p1 moves first on turn 1 and
+    that lead alone is worth Elo, so an unmirrored sample measures side bias as
+    if it were net strength.
+
+    FARM_NN_WEIGHTS_B unset -> both sides get FARM_NN_WEIGHTS (farm games and
+    self-duels), which is exactly the previous behaviour.
+
+    Read at CALL time, not import time, exactly like side_nets(): a driver that
+    imports lane.py and alternates sides in-process (run_farm.py does import it)
+    would otherwise keep whatever the env held at import and silently duel the
+    same net on both sides -- a ~50% result that reads as "no improvement"
+    rather than as the wiring bug it is.
+    """
+    a = os.environ.get("FARM_NN_WEIGHTS") or NN_WEIGHTS
+    b = os.environ.get("FARM_NN_WEIGHTS_B") or None
+    if not b:
+        return a, a
+    if os.environ.get("FARM_NET_SIDE", "a").lower() == "a":
+        return a, b
+    return b, a
+
+
 def _bot_cmd(username, mode, out_log, fmt, ws_uri, dump_dir, emit_dir,
              opponent=None, log_level="DEBUG", emit_ok=None):
     cmd = [
@@ -148,6 +203,9 @@ def _bot_cmd(username, mode, out_log, fmt, ws_uri, dump_dir, emit_dir,
         "--dump-team-dir", dump_dir,
         "--log-level", log_level,
     ] + TEACHER_ARGS
+    # per-side .bin, so the two processes can run DIFFERENT valuenets
+    cmd += ["--nn-weights",
+            side_weights()[0 if mode == "challenge_user" else 1]]
     if opponent:
         cmd += ["--user-to-challenge", opponent]
     if emit_dir:
@@ -155,15 +213,12 @@ def _bot_cmd(username, mode, out_log, fmt, ws_uri, dump_dir, emit_dir,
             emit_ok = emit_flag_supported()
         if emit_ok:
             cmd += [EMIT_FLAG, emit_dir]
-    # FARM_TRUESTATE_NET: run the true-state net on one side, the v6 search bot
-    # on the other. FARM_NET_SIDE picks which ("a" = challenger/p1, default).
-    # Alternating it across paired games is what removes side and lead bias --
-    # p1 moves first on turn 1 and that alone is worth Elo.
-    net = os.environ.get("FARM_TRUESTATE_NET")
-    net_side = os.environ.get("FARM_NET_SIDE", "a").lower()
-    want = "challenge_user" if net_side == "a" else "accept_challenge"
-    if net and mode == want:
-        cmd += ["--truestate-net", net]
+    ck = side_nets()[0 if mode == "challenge_user" else 1]
+    if ck:
+        cmd += ["--truestate-net", ck]
+        temp = os.environ.get("FARM_TS_TEMP")
+        if temp:
+            cmd += ["--truestate-temperature", temp]
     return cmd
 
 
@@ -177,12 +232,23 @@ def _gzip_move(src, dst_gz):
 
 
 def play_game(lane, game_id, out_dir, port=8000, fmt="gen9randombattle",
-              emit_root=None, timeout_s=300, log_level="DEBUG",
+              emit_root=None, timeout_s=180, log_level="DEBUG",
               keep_sampled=False, emit_ok=None):
     """Play exactly one game. Returns a manifest dict."""
     os.makedirs(out_dir, exist_ok=True)
     ws_uri = "ws://localhost:{}/showdown/websocket".format(port)
-    ua, ub = "lane{}a".format(lane), "lane{}b".format(lane)
+    # Usernames are unique PER ATTEMPT, not per lane. Reusing `lane<N>a` across
+    # attempts poisons the lane permanently: when an attempt is SIGKILLed (a
+    # timeout, a drain), the PS server keeps that user in its now-dead battle,
+    # and the next login with the same name is auto-rejoined to it
+    # (`|updatesearch|{"games":{"battle-...":...}}`), never gets a request it can
+    # answer, and forfeits at turn 1 on inactivity -- forever.
+    # Measured: C3 local 1 ok / 6 timeouts on a poisoned lane; C4a rung 64
+    # 11 of 18 timeouts at turn 1; C4b box1 group g0 22 ok then 15 timeouts,
+    # 14 at turn 1, stalling the whole box because a batch waits for every
+    # group. A fresh id per attempt cannot collide with a dead battle.
+    tag = hashlib.md5(str(game_id).encode()).hexdigest()[:6]
+    ua, ub = "l{}a{}".format(lane, tag), "l{}b{}".format(lane, tag)
     work = os.path.join(out_dir, ".work", game_id)
     dump_dir = os.path.join(work, "teams")
     os.makedirs(dump_dir, exist_ok=True)
@@ -345,9 +411,21 @@ def play_game(lane, game_id, out_dir, port=8000, fmt="gen9randombattle",
     _gzip_move(log_b, os.path.join(out_dir, "{}.p2.log.gz".format(game_id)))
     shutil.rmtree(work, ignore_errors=True)
 
+    # Which checkpoint played which side, per game. RL harvesting keeps rows
+    # ONLY from the current policy's sides, so without this the manifest cannot
+    # tell on-policy rows from the opponent's and the update trains on both.
+    ck_a, ck_b = side_nets()
+    # Which .bin played which side, same reason as ckpt_p1/ckpt_p2: a duel's
+    # result is only attributable to an arm if the manifest says which arm sat
+    # on the winning side. Mirrored pairs swap them, so the game_id alone cannot.
+    nn_a, nn_b = side_weights()
     rec = {
         "game_id": game_id,
         "lane": lane,
+        "ckpt_p1": os.path.basename(ck_a) if ck_a else None,
+        "ckpt_p2": os.path.basename(ck_b) if ck_b else None,
+        "nn_p1": os.path.basename(nn_a) if nn_a else None,
+        "nn_p2": os.path.basename(nn_b) if nn_b else None,
         "winner": winner,
         "turns": max(turns_a, turns_b),
         "duration_s": round(duration, 2),
@@ -378,7 +456,11 @@ def main():
     ap.add_argument("--emit-rows-dir", default=None,
                     help="passed through to foul-play as " + EMIT_FLAG +
                          " <dir>/<game_id>/<side>; stripped if unsupported")
-    ap.add_argument("--timeout-s", type=int, default=300)
+    # 180, not 900/300: net-only RL games have no search in the loop at all, and
+    # farm1's p90 was 45.8 s WITH a 50 ms teacher search. A ceiling far above the
+    # real distribution only ever protects zombie lanes -- farm1 spent 62% of ALL
+    # lane-time parked on dead partners. Search-heavy duels pass their own value.
+    ap.add_argument("--timeout-s", type=int, default=180)
     # DEBUG, not INFO: the conformance checker replays the `|`-prefixed PS
     # protocol frames, which only appear at DEBUG. Run 1 shipped 449,899 games
     # at INFO and none of them can be swept for engine correctness as a result.
