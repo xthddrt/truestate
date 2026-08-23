@@ -272,6 +272,22 @@ def play_game(lane, game_id, out_dir, port=8000, fmt="gen9randombattle",
                  FP_LOCAL_LOGIN="1")
     env_b = dict(os.environ, FP_LOG_SUBDIR="farm_{}_b".format(lane),
                  FP_LOCAL_LOGIN="1")
+    # PER-ARM env (Sally 2026-08-22, oppmodel duel): FARM_ENV_A / FARM_ENV_B
+    # hold comma-separated K=V pairs applied to the bot playing that ARM.
+    # Follows the arm through FARM_NET_SIDE flips (env_a here is the
+    # CHALLENGER slot, which carries arm A only when FARM_NET_SIDE=a), so a
+    # mirrored pair keeps the config attached to the same arm on both sides.
+    def _arm_env(is_challenger):
+        a_first = os.environ.get("FARM_NET_SIDE", "a").lower() == "a"
+        arm = "A" if (is_challenger == a_first) else "B"
+        out = {}
+        for kv in (os.environ.get("FARM_ENV_" + arm) or "").split(","):
+            if "=" in kv:
+                k, v = kv.split("=", 1)
+                out[k.strip()] = v
+        return out
+    env_a.update(_arm_env(True))
+    env_b.update(_arm_env(False))
 
     t0 = time.time()
     fa = open(log_a, "w")
